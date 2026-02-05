@@ -1,0 +1,208 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>VoiceBridge Ultra Max</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;600;800&display=swap" rel="stylesheet">
+    <style>
+        body { font-family: 'Plus Jakarta Sans', sans-serif; background: #020617; color: #fff; overflow-x: hidden; touch-action: manipulation; }
+        .glass { background: rgba(15, 23, 42, 0.7); backdrop-filter: blur(20px); border: 1px solid rgba(255, 255, 255, 0.08); border-radius: 20px; }
+        .mic-btn { width: 75px; height: 75px; border-radius: 50%; display: flex; align-items: center; justify-content: center; transition: all 0.3s; cursor: pointer; box-shadow: 0 10px 25px rgba(59, 130, 246, 0.3); }
+        .active-red { background: #ef4444 !important; box-shadow: 0 0 30px #ef4444; animation: pulse 1s infinite; }
+        @keyframes pulse { 0% { transform: scale(1); } 50% { transform: scale(1.05); } 100% { transform: scale(1); } }
+        .hidden-mode { display: none !important; }
+        .tab-btn { font-size: 10px; font-weight: 800; text-transform: uppercase; letter-spacing: 1px; padding: 10px 15px; border-radius: 12px; flex: 1; text-align: center; }
+        .active-tab { background: #3b82f6; color: white; }
+        select { background: #1e293b; color: white; border-radius: 10px; padding: 10px; font-size: 13px; border: 1px solid #334155; width: 100%; outline: none; }
+        .history-card { background: rgba(30, 41, 59, 0.4); border-radius: 15px; padding: 12px; border-left: 4px solid #3b82f6; margin-bottom: 10px; display: flex; align-items: center; justify-content: space-between; }
+    </style>
+</head>
+<body class="p-3">
+
+    <nav class="fixed top-4 left-3 right-3 z-50 flex gap-2">
+        <button onclick="switchMode('conv')" id="tabConv" class="tab-btn active-tab glass">Voice 🗣️</button>
+        <button onclick="switchMode('doc')" id="tabDoc" class="tab-btn glass">Scan 📄</button>
+        <button onclick="switchMode('hist')" id="tabHist" class="tab-btn glass">History 🕒</button>
+    </nav>
+
+    <div class="w-full max-w-md mx-auto pt-16 pb-28">
+        <div id="modeConv" class="space-y-4">
+            <div class="glass p-5">
+                <div class="grid grid-cols-2 gap-3 mb-4">
+                    <div>
+                        <label class="text-[9px] font-bold text-slate-500 uppercase ml-1">From</label>
+                        <select id="srcLang"></select>
+                    </div>
+                    <div>
+                        <label class="text-[9px] font-bold text-slate-500 uppercase ml-1">To</label>
+                        <select id="tarLang"></select>
+                    </div>
+                </div>
+                <div id="inputPreview" class="text-xs text-slate-400 italic mb-2 px-1">Tap mic to speak...</div>
+                <div id="mainOutput" class="bg-black/20 p-5 rounded-xl min-h-[100px] flex items-center justify-center text-center text-xl font-bold border border-white/5">
+                    Translation Result
+                </div>
+                <div class="flex justify-around mt-4">
+                    <button onclick="replayVoice()" class="text-[10px] font-bold uppercase text-blue-400">🔊 Replay</button>
+                    <button onclick="copyToClipboard()" class="text-[10px] font-bold uppercase text-slate-400">📋 Copy</button>
+                    <button onclick="shareWhatsApp()" class="text-[10px] font-bold uppercase text-green-400">📲 Share</button>
+                </div>
+            </div>
+            <div class="flex justify-center pt-4">
+                <button id="mainMic" class="mic-btn bg-blue-600">
+                    <svg class="w-8 h-8 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 11a7 7 0 01-7 7m0 0a7 7 0 01-7-7m7 7v4m0 0H8m4 0h4m-4-8a3 3 0 01-3-3V5a3 3 0 116 0v6a3 3 0 01-3 3z"></path></svg>
+                </button>
+            </div>
+        </div>
+
+        <div id="modeDoc" class="hidden-mode space-y-4">
+            <div class="glass p-10 text-center border-2 border-dashed border-blue-500/30">
+                <div class="text-5xl mb-4">📸</div>
+                <h2 class="text-lg font-bold mb-4">Document Scanner</h2>
+                <input type="file" id="fileInput" class="hidden" accept="image/*,application/pdf">
+                <button onclick="document.getElementById('fileInput').click()" class="bg-blue-600 w-full py-3 rounded-xl font-bold">Upload Image/PDF</button>
+                <p id="fileStatus" class="mt-4 text-xs text-emerald-400 font-bold"></p>
+            </div>
+        </div>
+
+        <div id="modeHist" class="hidden-mode">
+            <div class="flex justify-between items-center mb-4 px-1">
+                <h2 class="text-lg font-bold">Recent History</h2>
+                <button onclick="clearHistory()" class="text-red-400 text-[10px] font-bold">CLEAR ALL</button>
+            </div>
+            <div id="historyList" class="space-y-1"></div>
+        </div>
+    </div>
+
+    <div class="fixed bottom-6 left-3 right-3 max-w-md mx-auto">
+        <div class="glass p-3 flex items-center gap-4 border border-white/10 shadow-2xl">
+            <span class="text-[9px] font-black text-slate-500 uppercase">Speed</span>
+            <input type="range" id="voiceSpeed" min="0.5" max="1.5" step="0.1" value="1" class="flex-grow h-1 accent-blue-500">
+            <span id="speedVal" class="text-[10px] font-mono text-blue-400">1.0x</span>
+        </div>
+    </div>
+
+<script>
+    const allLangs = {
+        "ar-SA": "Arabic 🇸🇦", "ur-PK": "Urdu 🇵🇰", "hi-IN": "Hindi 🇮🇳", "en-US": "English 🇺🇸",
+        "pa-IN": "Punjabi 🇵🇰", "tr-TR": "Turkish 🇹🇷", "fr-FR": "French 🇫🇷", "de-DE": "German 🇩🇪", "zh-CN": "Chinese 🇨🇳", "fa-IR": "Persian 🇮🇷"
+    };
+
+    const srcSel = document.getElementById('srcLang');
+    const tarSel = document.getElementById('tarLang');
+    const mainMic = document.getElementById('mainMic');
+    const mainOutput = document.getElementById('mainOutput');
+    const inputPreview = document.getElementById('inputPreview');
+    const voiceSpeed = document.getElementById('voiceSpeed');
+    const historyList = document.getElementById('historyList');
+
+    Object.entries(allLangs).forEach(([code, name]) => {
+        srcSel.innerHTML += `<option value="${code}">${name}</option>`;
+        tarSel.innerHTML += `<option value="${code}">${name}</option>`;
+    });
+    srcSel.value = "ur-PK"; tarSel.value = "ar-SA";
+
+    let isRecording = false;
+    let lastResult = "";
+    
+    // Recognition Setup with Error Handling
+    const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+    const recognition = new SpeechRecognition();
+    recognition.continuous = false;
+    recognition.interimResults = false;
+
+    function switchMode(mode) {
+        document.querySelectorAll('[id^="mode"]').forEach(m => m.classList.add('hidden-mode'));
+        document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active-tab'));
+        document.getElementById('mode' + mode.charAt(0).toUpperCase() + mode.slice(1)).classList.remove('hidden-mode');
+        document.getElementById('tab' + mode.charAt(0).toUpperCase() + mode.slice(1)).classList.add('active-tab');
+    }
+
+    async function translateText(text) {
+        if(!text) return;
+        mainOutput.innerText = "...";
+        const from = srcSel.value.split('-')[0];
+        const to = tarSel.value.split('-')[0];
+        try {
+            const res = await fetch(`https://api.mymemory.translated.net/get?q=${encodeURIComponent(text)}&langpair=${from}|${to}`);
+            const data = await res.json();
+            lastResult = data.responseData.translatedText;
+            mainOutput.innerText = lastResult;
+            speak(lastResult, tarSel.value);
+            saveToHistory(text, lastResult, tarSel.value);
+        } catch(e) { mainOutput.innerText = "Error"; }
+    }
+
+    function speak(text, lang) {
+        const audio = new Audio(`https://translate.google.com/translate_tts?ie=UTF-8&q=${encodeURIComponent(text)}&tl=${lang.split('-')[0]}&client=tw-ob&ttsspeed=${voiceSpeed.value}`);
+        audio.play();
+    }
+
+    // Fixed Mobile Mic Trigger
+    function handleMic() {
+        // iPhone/Android fix: Unlock audio context
+        if (window.speechSynthesis && window.speechSynthesis.getVoices().length === 0) {
+            window.speechSynthesis.getVoices();
+        }
+
+        if(isRecording) {
+            recognition.stop();
+        } else {
+            recognition.lang = srcSel.value;
+            try {
+                recognition.start();
+            } catch(e) {
+                console.log("Recognition already started");
+            }
+        }
+    }
+
+    mainMic.addEventListener('click', handleMic);
+    mainMic.addEventListener('touchstart', (e) => { e.preventDefault(); handleMic(); }, {passive: false});
+
+    recognition.onstart = () => { 
+        isRecording = true; 
+        mainMic.classList.add('active-red'); 
+        inputPreview.innerText = "Listening..."; 
+    };
+    
+    recognition.onend = () => { 
+        isRecording = false; 
+        mainMic.classList.remove('active-red'); 
+    };
+
+    recognition.onerror = (event) => {
+        alert("Mic Error: " + event.error + ". Make sure Mic is allowed in browser settings.");
+        isRecording = false;
+        mainMic.classList.remove('active-red');
+    };
+
+    recognition.onresult = (e) => {
+        const text = e.results[0][0].transcript;
+        inputPreview.innerText = text;
+        translateText(text);
+    };
+
+    function saveToHistory(q, a, lang) {
+        const div = document.createElement('div');
+        div.className = "history-card";
+        div.innerHTML = `
+            <div class="flex-1 pr-2">
+                <p class="text-[9px] text-slate-500 italic">"${q}"</p>
+                <p class="text-xs font-bold text-blue-400">${a}</p>
+            </div>
+            <button onclick="speak('${a.replace(/'/g, "\\'")}', '${lang}')" class="bg-blue-500/20 p-2 rounded-full text-blue-400 text-sm">▶️</button>
+        `;
+        historyList.prepend(div);
+    }
+
+    function replayVoice() { if(lastResult) speak(lastResult, tarSel.value); }
+    function copyToClipboard() { navigator.clipboard.writeText(lastResult); alert("Copied!"); }
+    function shareWhatsApp() { window.open(`https://wa.me/?text=${encodeURIComponent(lastResult)}`); }
+    function clearHistory() { historyList.innerHTML = ""; }
+    voiceSpeed.oninput = () => document.getElementById('speedVal').innerText = voiceSpeed.value + "x";
+</script>
+</body>
+</html>
